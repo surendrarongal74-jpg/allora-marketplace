@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  REJECTED
+  SUSPENDED
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+model Publisher {
+  id          String    @id
+  displayName String
+  website     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  listings    Listing[]
+}
+
+model Listing {
+  id              String        @id @default(cuid())
+  slug            String        @unique
+  name            String
+  description     String
+  longDescription String?
+  category        String
+  icon            String        @default("✦")
+  tags            String[]      @default([])
+  installUrl      String?
+  websiteUrl      String?
+  status          ListingStatus @default(PENDING_REVIEW)
+  publisherId     String
+  publisher       Publisher     @relation(fields: [publisherId], references: [id])
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  versions        ListingVersion[]
+  reviews         Review[]
+
+  @@index([status, category, createdAt])
+  @@index([publisherId, createdAt])
+}
+
+model ListingVersion {
+  id          String   @id @default(cuid())
+  listingId   String
+  listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  version     String
+  changelog   String?
+  createdAt   DateTime @default(now())
+
+  @@unique([listingId, version])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  authorId  String
+  rating    Int
+  body      String?
+  createdAt DateTime @default(now())
+
+  @@unique([listingId, authorId])
+  @@index([listingId, createdAt])
+}
+
+model AdCampaign {
+  id               String         @id @default(cuid())
+  name             String
+  advertiserName   String
+  headline         String
+  body             String
+  destinationUrl   String
+  contexts         String[]
+  status           CampaignStatus @default(DRAFT)
+  startsAt         DateTime
+  endsAt           DateTime
+  totalBudgetCents Int
+  spentCents       Int            @default(0)
+  cpmCents         Int            @default(1)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  events           AdEvent[]
+
+  @@index([status, startsAt, endsAt])
+}
+
+model AdEvent {
+  id         String     @id @default(cuid())
+  campaignId String
+  campaign   AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  placement  String
+  eventType  String
+  createdAt  DateTime   @default(now())
+
+  @@index([campaignId, createdAt])
+}
