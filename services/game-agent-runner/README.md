@@ -13,10 +13,11 @@ This service runs the upstream HKUDS/Game-Anything creation harness in a disposa
 
 ## Run
 
-Build this service image and deploy it on a dedicated Linux host with Docker Engine. The service needs access to the Docker socket to create per-job sandboxes. Do not deploy this container on the same host as sensitive production workloads unless Docker access is isolated. Keep the runner endpoint private; only the Marketplace server should be able to reach it.
+Build this service image and deploy it on a dedicated Linux host with Docker Engine. The service needs access to the Docker socket to create per-job sandboxes. Build the offline sandbox image before starting the runner: Do not deploy this container on the same host as sensitive production workloads unless Docker access is isolated. Keep the runner endpoint private; only the Marketplace server should be able to reach it.
 
 ```sh
 cd services/game-agent-runner
+docker build -f sandbox.Dockerfile -t allora-game-anything-sandbox:latest .
 docker build -f sandbox.Dockerfile -t allora-game-anything-sandbox:latest .
 docker build -t allora-game-agent-runner .
 docker run --rm -p 8787:8787 \
@@ -32,7 +33,7 @@ Configure the Marketplace server with `GAME_STUDIO_RUNNER_URL` and `GAME_STUDIO_
 - Each request creates a fresh container from the prebuilt Game-Anything sandbox image with no host bind mounts, no network access, dropped Linux capabilities, no-new-privileges, 1.2 GiB memory, one CPU and a 128-process limit.
 - The model API key remains in the runner process and is not injected into the game container.
 - The disposable workspace is removed after the request; game HTML is returned to the authenticated Marketplace API. The runner allows up to three jobs per publisher per hour and at most two concurrent jobs per runner process.
-- The runner invokes the official `game-anything` npm package, reads its workspace guidance, and asks the coding agent to use `ga start` and `ga verify`.
+- The sandbox image preinstalls the official `game-anything` package and its workspace guidance. The agent uses `ga start` and `ga verify` inside an offline disposable container.
 - Output is limited to 1.5 MB and previewed in a sandboxed iframe by the Marketplace UI.
 
 The sandbox image is prepared at build time with the official CLI and workspace guidance; generation containers run offline so generated code cannot make outbound requests. This first integration focuses on self-contained browser games; it does not claim that every upstream engine, asset pipeline, online/multiplayer feature or agent-training feature is supported. It produces self-contained browser games. Run the full upstream checks and security review before exposing the service publicly. The Docker socket is a high-privilege host interface; run this on a dedicated runner machine and restrict network access to the service.
