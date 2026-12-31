@@ -11,7 +11,10 @@ const token = process.env.RUNNER_SHARED_TOKEN || "";
 const model = process.env.OPENAI_MODEL || "gpt-5.6";
 const client = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY }) : null;
 const IMAGE = process.env.GAME_SANDBOX_IMAGE || "node:22-bookworm-slim";
-const MAX_SECONDS = 600;
+const MAX_SECONDS = 270;
+const activePublishers = new Set();
+const hourlyUsage = new Map();
+let runningJobs = 0;
 
 function authorized(req) {
   const supplied = (req.headers.authorization || "").replace(/^Bearer /, "");
@@ -54,6 +57,13 @@ app.post("/v1/generate", async (req, res) => {
   const language = typeof req.body?.language === "string" ? req.body.language.slice(0, 40) : "English";
   const subject = typeof req.body?.subject === "string" ? req.body.subject.slice(0, 60) : "General";
   if (prompt.length < 12 || prompt.length > 1800) return res.status(400).json({ error: "Describe the learning game in 12–1,800 characters." });
+  const publisherId = typeof req.body?.publisherId === "string" ? req.body.publisherId.slice(0, 160) : "";
+  if (!publisherId) return res.status(400).json({ error: "A verified publisher identity is required." });
+  const now = Date.now();
+  const recent = (hourlyUsage.get(publisherId) || []).filter(stamp => now - stamp < 60 * 60 * 1000);
+  if (recent.length >= 3) return res.status(429).json({ error: "Generation limit reached. Try again later." });
+  if (activePublishers.has(publisherId) || runningJobs >= 2) return res.status(429).json({ error: "A generation is already running or the runner is busy." });
+  recent.push(now); hourlyUsage.set(publisherId, recent); activePublishers.add(publisherId); runningJobs++;
   let container;
   try {
     const image = docker.getImage(IMAGE);
@@ -108,6 +118,7 @@ app.post("/v1/generate", async (req, res) => {
     return res.status(502).json({ error: error instanceof Error ? error.message.slice(0, 1200) : "Game generation failed." });
   } finally {
     if (container) { try { await container.kill(); } catch {} try { await container.remove({ force: true }); } catch {} }
+    activePublishers.delete(publisherId); runningJobs = Math.max(0, runningJobs - 1);
   }
 });
 app.listen(port, "0.0.0.0", () => process.stdout.write("ALLORA Game-Anything runner listening on " + port + "\n"));
