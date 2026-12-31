@@ -7,6 +7,14 @@ A standalone discovery, publisher and sponsored-placement platform for the ALLOR
 - PostgreSQL + Prisma
 - ALLORA-issued JWT authentication verified with JWKS (or a server-only shared secret for controlled environments)
 
+## Study Game Studio
+- `/study-games` provides a browser-based creator for study games, live preview and JSON export.
+- Creators can write 3–20 four-choice questions, set the correct answer and add explanations.
+- `GET /api/study-games` lists only games approved as PUBLISHED.
+- `POST /api/study-games` requires a verified ALLORA JWT and submits games as PENDING_REVIEW.
+- The first web release is a deterministic question-game builder. It does not claim to run the upstream Game-Anything agent harness or generate games with an LLM yet.
+- Upstream inspiration and attribution: [HKUDS/Game-Anything](https://github.com/HKUDS/Game-Anything), MIT License. The upstream CLI and harness are not vendored into this Next.js app.
+
 ## Local setup
 1. Install dependencies: `npm install`
 2. Copy `.env.example` to `.env` and configure PostgreSQL plus the trusted ALLORA identity issuer.
@@ -32,6 +40,7 @@ All private routes require `Authorization: Bearer <ALLORA-JWT>`. Publisher ident
 
 ## Security and ads policy
 - Public catalog only returns PUBLISHED listings; submissions are not live until reviewed.
+- Study game publishing requires a verified ALLORA identity; public library reads expose approved games only.
 - Ads are contextual only. No user profiles, prompt text, chat history, sensitive attributes or inferred interests are accepted by the ad API.
 - Suppress ads in health, finance, payments, wallet, identity, private-chat and safety contexts.
 - Campaign spend is reserved server-side before an impression is returned; campaigns cannot exceed their configured total budget through this endpoint.
@@ -40,8 +49,8 @@ All private routes require `Authorization: Bearer <ALLORA-JWT>`. Publisher ident
 
 ## Before production launch
 - Connect the real ALLORA identity issuer and confirm JWT issuer, audience, JWKS URL and role-claim contract.
-- Provision PostgreSQL and run Prisma migrations.
-- Build the authenticated publisher and admin dashboard screens.
+- Provision PostgreSQL and run Prisma migrations, including the new `StudyGame` model.
+- Connect the Game Studio submission UI to the ALLORA identity session before enabling public submissions.
 - Add rate limiting, abuse review, advertiser URL allow-listing, audit retention and monitoring.
 - Connect ALLORA Agent/app clients to the API and require explicit permission before installs or actions.
 - Configure database backups and production secrets in the hosting provider.
