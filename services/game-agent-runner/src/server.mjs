@@ -24,14 +24,14 @@ function authorized(req) {
 function safeSlug(value) {
   return String(value || "study-game").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 42) || "study-game";
 }
-function execIn(container, command, timeoutMs = 90000) {
+function execIn(container, command, timeoutMs = 90000, maxOutput = 30000) {
   return new Promise(async (resolve, reject) => {
     try {
       const exec = await container.exec({ Cmd: ["/bin/sh", "-lc", command], WorkingDir: "/workspace", AttachStdout: true, AttachStderr: true, Tty: false });
       const stream = await exec.start({ hijack: true, stdin: false });
       let output = "";
       const timer = setTimeout(() => { stream.destroy(new Error("Command timed out")); }, timeoutMs);
-      docker.modem.demuxStream(stream, { write: chunk => { output += chunk.toString(); if (output.length > 30000) output = output.slice(-30000); } }, { write: chunk => { output += chunk.toString(); if (output.length > 30000) output = output.slice(-30000); } });
+      docker.modem.demuxStream(stream, { write: chunk => { output += chunk.toString(); if (output.length > maxOutput) output = output.slice(-maxOutput); } }, { write: chunk => { output += chunk.toString(); if (output.length > 30000) output = output.slice(-30000); } });
       stream.on("end", async () => {
         clearTimeout(timer);
         try { const state = await exec.inspect(); resolve({ exitCode: state.ExitCode, output }); } catch (error) { reject(error); }
@@ -109,7 +109,7 @@ app.post("/v1/generate", async (req, res) => {
     if (locate.exitCode !== 0 || !selected) throw new Error("The agent did not produce a playable game/index.html. " + locate.output);
     const verify = await execIn(container, "npx --no-install ga verify " + selected.replace(/\/game\/index\.html$/, "") + " --details", 90000);
     if (verify.exitCode !== 0) throw new Error("Game-Anything verification failed: " + verify.output.slice(-4000));
-    const read = await execIn(container, "test -s '" + selected.replace(/'/g, "") + "' && test $(wc -c < '" + selected.replace(/'/g, "") + "') -le 1500000 && base64 -w0 '" + selected.replace(/'/g, "") + "'", 15000);
+    const read = await execIn(container, "test -s '" + selected.replace(/'/g, "") + "' && test $(wc -c < '" + selected.replace(/'/g, "") + "') -le 1500000 && base64 -w0 '" + selected.replace(/'/g, "") + "'", 15000, 2100000);
     if (read.exitCode !== 0 || !read.output.trim()) throw new Error("The playable HTML is missing or exceeds the 1.5 MB limit.");
     const html = Buffer.from(read.output.trim(), "base64").toString("utf8");
     if (!/<html|<!doctype html/i.test(html) || !/<script/i.test(html)) throw new Error("The generated artifact is not a playable HTML game.");
