@@ -5,7 +5,7 @@ This service runs the upstream HKUDS/Game-Anything creation harness in a disposa
 ## Required environment
 
 - `OPENAI_API_KEY`: server-side model key used by the agent loop. It is never passed into the game container.
-- `OPENAI_MODEL`: model available to the configured API key (required to match your account; default is `gpt-5.6`).
+- `OPENAI_MODEL`: exact model identifier available to the configured API key (required; there is no assumed default).
 - `RUNNER_SHARED_TOKEN`: long random server-to-server bearer token. Configure the same value as `GAME_STUDIO_RUNNER_TOKEN` in the Marketplace deployment.
 - `DOCKER_SOCKET`: Docker Engine socket path (default `/var/run/docker.sock`).
 - `GAME_SANDBOX_IMAGE`: optional prebuilt sandbox image (default `allora-game-anything-sandbox:latest`).
