@@ -8,7 +8,7 @@ This service runs the upstream HKUDS/Game-Anything creation harness in a disposa
 - `OPENAI_MODEL`: model available to the configured API key (required to match your account; default is `gpt-5.6`).
 - `RUNNER_SHARED_TOKEN`: long random server-to-server bearer token. Configure the same value as `GAME_STUDIO_RUNNER_TOKEN` in the Marketplace deployment.
 - `DOCKER_SOCKET`: Docker Engine socket path (default `/var/run/docker.sock`).
-- `GAME_SANDBOX_IMAGE`: optional sandbox image (default `node:22-bookworm-slim`).
+- `GAME_SANDBOX_IMAGE`: optional prebuilt sandbox image (default `allora-game-anything-sandbox:latest`).
 - `PORT`: optional HTTP port (default `8787`).
 
 ## Run
@@ -17,6 +17,7 @@ Build this service image and deploy it on a dedicated Linux host with Docker Eng
 
 ```sh
 cd services/game-agent-runner
+docker build -f sandbox.Dockerfile -t allora-game-anything-sandbox:latest .
 docker build -t allora-game-agent-runner .
 docker run --rm -p 8787:8787 \
   -e OPENAI_API_KEY -e OPENAI_MODEL -e RUNNER_SHARED_TOKEN \
@@ -28,10 +29,10 @@ Configure the Marketplace server with `GAME_STUDIO_RUNNER_URL` and `GAME_STUDIO_
 
 ## Execution model and limits
 
-- Each request creates a fresh `node:22-bookworm-slim` container with no host bind mounts, dropped Linux capabilities, no-new-privileges, 1.2 GiB memory, one CPU and a 128-process limit.
+- Each request creates a fresh container from the prebuilt Game-Anything sandbox image with no host bind mounts, no network access, dropped Linux capabilities, no-new-privileges, 1.2 GiB memory, one CPU and a 128-process limit.
 - The model API key remains in the runner process and is not injected into the game container.
-- The disposable workspace is removed after the request; game HTML is returned to the authenticated Marketplace API.
+- The disposable workspace is removed after the request; game HTML is returned to the authenticated Marketplace API. The runner allows up to three jobs per publisher per hour and at most two concurrent jobs per runner process.
 - The runner invokes the official `game-anything` npm package, reads its workspace guidance, and asks the coding agent to use `ga start` and `ga verify`.
 - Output is limited to 1.5 MB and previewed in a sandboxed iframe by the Marketplace UI.
 
-This is a first integration of the upstream harness, not a claim that every upstream engine, asset pipeline, online/multiplayer feature or agent-training feature is supported. It produces self-contained browser games. Run the full upstream checks and security review before exposing the service publicly. The Docker socket is a high-privilege host interface; run this on a dedicated runner machine and restrict network access to the service.
+The sandbox image is prepared at build time with the official CLI and workspace guidance; generation containers run offline so generated code cannot make outbound requests. This first integration focuses on self-contained browser games; it does not claim that every upstream engine, asset pipeline, online/multiplayer feature or agent-training feature is supported. It produces self-contained browser games. Run the full upstream checks and security review before exposing the service publicly. The Docker socket is a high-privilege host interface; run this on a dedicated runner machine and restrict network access to the service.
