@@ -1,0 +1,14 @@
+{
+  "name": "allora-game-agent-runner",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.mjs"
+  },
+  "dependencies": {
+    "dockerode": "^4.0.7",
+    "express": "^5.1.0",
+    "openai": "^5.12.2"
+  }
+}
