@@ -31,7 +31,7 @@ function execIn(container, command, timeoutMs = 90000, maxOutput = 30000) {
       const stream = await exec.start({ hijack: true, stdin: false });
       let output = "";
       const timer = setTimeout(() => { stream.destroy(new Error("Command timed out")); }, timeoutMs);
-      docker.modem.demuxStream(stream, { write: chunk => { output += chunk.toString(); if (output.length > maxOutput) output = output.slice(-maxOutput); } }, { write: chunk => { output += chunk.toString(); if (output.length > 30000) output = output.slice(-30000); } });
+      docker.modem.demuxStream(stream, { write: chunk => { output += chunk.toString(); if (output.length > maxOutput) output = output.slice(-maxOutput); } }, { write: chunk => { output += chunk.toString(); if (output.length > maxOutput) output = output.slice(-maxOutput); } });
       stream.on("end", async () => {
         clearTimeout(timer);
         try { const state = await exec.inspect(); resolve({ exitCode: state.ExitCode, output }); } catch (error) { reject(error); }
