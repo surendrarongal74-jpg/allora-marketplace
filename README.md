@@ -12,6 +12,8 @@ A standalone discovery, publisher and sponsored-placement platform for the ALLOR
 - Creators can write 3–20 four-choice questions, set the correct answer and add explanations.
 - `GET /api/study-games` lists only games approved as PUBLISHED.
 - `POST /api/study-games` requires a verified ALLORA JWT and submits games as PENDING_REVIEW.
+- `GET /api/study-games/:slug` returns the playable game data only after approval.
+- `GET /api/admin/study-games?status=PENDING_REVIEW` lists games awaiting review; `PATCH /api/admin/study-games/:id` lets an ALLORA admin publish, reject or suspend a submission.
 - The first web release is a deterministic question-game builder. It does not claim to run the upstream Game-Anything agent harness or generate games with an LLM yet.
 - Upstream inspiration and attribution: [HKUDS/Game-Anything](https://github.com/HKUDS/Game-Anything), MIT License. The upstream CLI and harness are not vendored into this Next.js app.
 
