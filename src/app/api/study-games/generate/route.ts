@@ -35,7 +35,10 @@ export async function POST(request: NextRequest) {
     if (!data || typeof data.html !== "string" || data.html.length > 1_500_000 || data.verification !== "passed") {
       return Response.json({ error: "The runner returned an invalid or unverified game artifact." }, { status: 502 });
     }
-    return Response.json({ title: String(data.title || input.title || "AI Study Game").slice(0, 90), html: data.html, verification: "passed", engine: "HKUDS/Game-Anything" });
+    if (!/<head\\b/i.test(data.html)) return Response.json({ error: "Generated game is missing a document head and cannot be safely previewed." }, { status: 502 });
+    const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; media-src data:; object-src 'none'; base-uri 'none'; form-action 'none'";
+    const html = data.html.replace(/<head([^>]*)>/i, (_match: string, attrs: string) => `<head${attrs}><meta http-equiv="Content-Security-Policy" content="${csp}">`);
+    return Response.json({ title: String(data.title || input.title || "AI Study Game").slice(0, 90), html, verification: "passed", engine: "HKUDS/Game-Anything" });
   } catch {
     return Response.json({ error: "The isolated game runner is unavailable or timed out. Please try again." }, { status: 502 });
   }
