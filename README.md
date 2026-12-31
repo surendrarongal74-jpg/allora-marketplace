@@ -8,21 +8,24 @@ A standalone discovery, publisher and sponsored-placement platform for the ALLOR
 - ALLORA-issued JWT authentication verified with JWKS (or a server-only shared secret for controlled environments)
 
 ## Study Game Studio
-- `/study-games` provides a browser-based creator for study games, live preview and JSON export.
-- Creators can write 3–20 four-choice questions, set the correct answer and add explanations.
+- `/study-games` provides the original structured question-game builder.
+- `/study-games/ai` provides natural-language game creation through an isolated Game-Anything agent runner, sandboxed preview, JSON export and moderation submission.
+- The agent uses the official `HKUDS/Game-Anything` npm package and its `ga start` / `ga verify` workflow to create original playable browser games. The generated HTML is capped at 1.5 MB and receives a restrictive CSP before preview/publication.
 - `GET /api/study-games` lists only games approved as PUBLISHED.
 - `POST /api/study-games` requires a verified ALLORA JWT and submits games as PENDING_REVIEW.
 - `GET /api/study-games/:slug` returns the playable game data only after approval.
 - `GET /api/admin/study-games?status=PENDING_REVIEW` lists games awaiting review; `PATCH /api/admin/study-games/:id` lets an ALLORA admin publish, reject or suspend a submission.
-- The first web release is a deterministic question-game builder. It does not claim to run the upstream Game-Anything agent harness or generate games with an LLM yet.
-- Upstream inspiration and attribution: [HKUDS/Game-Anything](https://github.com/HKUDS/Game-Anything), MIT License. The upstream CLI and harness are not vendored into this Next.js app.
+- The runner is a separate service under `services/game-agent-runner`; it creates a disposable resource-limited Docker container per generation. The model key stays in the runner process and is never injected into the game container.
+- The host ALLORA app must expose `window.ALLORA.auth.getAccessToken(): Promise<string | null>` on the Game Studio page for authenticated generation and publishing. This adapter is a documented integration contract; connect it to the actual ALLORA sign-in session before launch.
+- Upstream inspiration and attribution: [HKUDS/Game-Anything](https://github.com/HKUDS/Game-Anything), MIT License. The runner installs the official package at runtime rather than copying the upstream repository into this codebase.
 
 ## Local setup
 1. Install dependencies: `npm install`
 2. Copy `.env.example` to `.env` and configure PostgreSQL plus the trusted ALLORA identity issuer.
-3. Generate Prisma Client: `npx prisma generate`
-4. Apply the schema: `npx prisma migrate dev --name marketplace_core`
-5. Start the app: `npm run dev`
+3. Configure `GAME_STUDIO_RUNNER_URL` and `GAME_STUDIO_RUNNER_TOKEN` for the private runner; see [runner deployment](services/game-agent-runner/README.md). Set `OPENAI_API_KEY`, `OPENAI_MODEL` and `RUNNER_SHARED_TOKEN` on that runner host only.
+4. Generate Prisma Client: `npx prisma generate`
+5. Apply the schema: `npx prisma migrate dev --name marketplace_core`
+6. Start the app: `npm run dev`
 
 ## API foundation
 - `GET /api/health` — service/configuration health
@@ -52,7 +55,8 @@ All private routes require `Authorization: Bearer <ALLORA-JWT>`. Publisher ident
 ## Before production launch
 - Connect the real ALLORA identity issuer and confirm JWT issuer, audience, JWKS URL and role-claim contract.
 - Provision PostgreSQL and run Prisma migrations, including the new `StudyGame` model.
-- Connect the Game Studio submission UI to the ALLORA identity session before enabling public submissions.
+- Wire the documented `window.ALLORA.auth.getAccessToken()` bridge to the real ALLORA identity session before enabling generation and community submissions.
+- Deploy the dedicated Game-Anything runner on an isolated host; restrict runner ingress to the Marketplace backend and protect the Docker socket. Configure its model provider and shared token securely.
 - Add rate limiting, abuse review, advertiser URL allow-listing, audit retention and monitoring.
 - Connect ALLORA Agent/app clients to the API and require explicit permission before installs or actions.
 - Configure database backups and production secrets in the hosting provider.
