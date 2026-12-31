@@ -15,6 +15,15 @@ function validQuestions(value: unknown): value is Question[] {
   );
 }
 
+function validGameContent(value: unknown): value is Question[] | { format: "allora-html-game-v1"; html: string } {
+  if (validQuestions(value)) return true;
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as { format?: unknown; html?: unknown };
+  return candidate.format === "allora-html-game-v1" && typeof candidate.html === "string" &&
+    candidate.html.length > 100 && candidate.html.length <= 1_500_000 &&
+    /<html|<!doctype html/i.test(candidate.html) && /<script/i.test(candidate.html);
+}
+
 export async function GET(request: NextRequest) {
   const subject = request.nextUrl.searchParams.get("subject")?.slice(0, 60);
   try {
@@ -35,8 +44,8 @@ export async function POST(request: NextRequest) {
   if (auth.response) return auth.response;
   const input = await request.json().catch(() => null);
   if (!input || typeof input.title !== "string" || typeof input.topic !== "string" ||
-      typeof input.subject !== "string" || typeof input.description !== "string" || !validQuestions(input.questions)) {
-    return Response.json({ error: "Provide a title, topic, subject, description and 3–20 valid four-option questions." }, { status: 400 });
+      typeof input.subject !== "string" || typeof input.description !== "string" || !validGameContent(input.questions)) {
+    return Response.json({ error: "Provide game details and either a verified HTML game artifact or 3–20 valid four-option questions." }, { status: 400 });
   }
 
   const title = input.title.trim().slice(0, 90);
