@@ -29,6 +29,7 @@ model Publisher {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   listings    Listing[]
+  studyGames  StudyGame[]
 }
 
 model Listing {
@@ -51,6 +52,25 @@ model Listing {
   reviews         Review[]
 
   @@index([status, category, createdAt])
+  @@index([publisherId, createdAt])
+}
+
+model StudyGame {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  topic       String
+  subject     String
+  description String
+  language    String        @default("English")
+  questions   Json
+  status      ListingStatus @default(PENDING_REVIEW)
+  publisherId String
+  publisher   Publisher     @relation(fields: [publisherId], references: [id])
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([status, subject, createdAt])
   @@index([publisherId, createdAt])
 }
 
